@@ -82,3 +82,41 @@ class Sphere:
         self.center = np.array(center, dtype=float)
         self.radius = radius
         self.material = material  # dict: type, albedo, fuzz, ior, emission
+
+
+def intersect_spheres(origins, dirs, spheres, t_min=0.001, t_max=1e9):
+    n = origins.shape[0]
+    best_t = np.full(n, t_max)
+    best_idx = np.full(n, -1)
+
+    for i, sph in enumerate(spheres):
+        oc = origins - sph.center
+        a = np.sum(dirs * dirs, axis=-1)
+        half_b = np.sum(oc * dirs, axis=-1)
+        c = np.sum(oc * oc, axis=-1) - sph.radius ** 2
+        disc = half_b ** 2 - a * c
+        valid = disc > 0
+        sqrt_d = np.sqrt(np.maximum(disc, 0))
+
+        root1 = (-half_b - sqrt_d) / a
+        root2 = (-half_b + sqrt_d) / a
+
+        use1 = valid & (root1 > t_min) & (root1 < best_t)
+        best_t = np.where(use1, root1, best_t)
+        best_idx = np.where(use1, i, best_idx)
+
+        use2 = valid & ~use1 & (root2 > t_min) & (root2 < best_t)
+        best_t = np.where(use2, root2, best_t)
+        best_idx = np.where(use2, i, best_idx)
+
+    return best_t, best_idx
+
+
+# ---------------------------------------------------------------------------
+# Path tracing core
+# ---------------------------------------------------------------------------
+def sky_color(dirs):
+    t = 0.5 * (dirs[:, 1] + 1.0)
+    top = np.array([0.55, 0.72, 1.0])
+    bottom = np.array([1.0, 1.0, 1.0])
+    return bottom[None, :] * (1 - t[:, None]) + top[None, :] * t[:, None]
