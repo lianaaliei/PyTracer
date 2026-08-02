@@ -39,3 +39,46 @@ rng = np.random.default_rng(7)
 # ---------------------------------------------------------------------------
 def normalize(v):
     return v / np.linalg.norm(v, axis=-1, keepdims=True)
+
+
+def dot(a, b):
+    return np.sum(a * b, axis=-1)
+
+
+def reflect(v, n):
+    return v - 2 * dot(v, n)[:, None] * n
+
+
+def refract(uv, n, etai_over_etat):
+    cos_theta = np.minimum(dot(-uv, n), 1.0)
+    r_out_perp = etai_over_etat[:, None] * (uv + cos_theta[:, None] * n)
+    r_out_parallel = -np.sqrt(np.maximum(0.0, 1.0 - dot(r_out_perp, r_out_perp)))[:, None] * n
+    return r_out_perp + r_out_parallel
+
+
+def schlick(cosine, ref_idx):
+    r0 = ((1 - ref_idx) / (1 + ref_idx)) ** 2
+    return r0 + (1 - r0) * (1 - cosine) ** 5
+
+
+def random_unit_vectors(n):
+    z = rng.uniform(-1, 1, n)
+    a = rng.uniform(0, 2 * math.pi, n)
+    r = np.sqrt(np.maximum(0, 1 - z * z))
+    return np.stack([r * np.cos(a), r * np.sin(a), z], axis=-1)
+
+
+def random_in_unit_disk(n):
+    r = np.sqrt(rng.uniform(0, 1, n))
+    a = rng.uniform(0, 2 * math.pi, n)
+    return np.stack([r * np.cos(a), r * np.sin(a), np.zeros(n)], axis=-1)
+
+
+# ---------------------------------------------------------------------------
+# Scene primitives
+# ---------------------------------------------------------------------------
+class Sphere:
+    def __init__(self, center, radius, material):
+        self.center = np.array(center, dtype=float)
+        self.radius = radius
+        self.material = material  # dict: type, albedo, fuzz, ior, emission
