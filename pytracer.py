@@ -161,3 +161,46 @@ def trace(origins, dirs, spheres, max_depth=8):
             normal = normalize(p - sph.center)
             front_face = dot(d_in, normal) < 0
             n_out = np.where(front_face[:, None], normal, -normal)
+
+            mat = sph.material
+            if mat["type"] == "emissive":
+                radiance[g] += throughput[g] * np.array(mat["emission"])
+                active[g] = False
+                continue
+
+            elif mat["type"] == "diffuse":
+                new_dir = normalize(n_out + random_unit_vectors(len(g)))
+                throughput[g] *= np.array(mat["albedo"])[None, :]
+                cur_o[g] = p + 1e-4 * n_out
+                cur_d[g] = new_dir
+
+            elif mat["type"] == "metal":
+                refl = reflect(d_in, n_out)
+                fuzz = mat.get("fuzz", 0.0)
+                new_dir = normalize(refl + fuzz * random_unit_vectors(len(g)))
+                good = dot(new_dir, n_out) > 0
+                throughput[g] *= np.array(mat["albedo"])[None, :]
+                cur_o[g] = p + 1e-4 * n_out
+                cur_d[g] = new_dir
+                active[g[~good]] = False
+
+            elif mat["type"] == "dielectric":
+                ior = mat["ior"]
+                etai_over_etat = np.where(front_face, 1.0 / ior, ior)
+                unit_d = d_in
+                cos_theta = np.minimum(dot(-unit_d, n_out), 1.0)
+                sin_theta = np.sqrt(np.maximum(0.0, 1.0 - cos_theta ** 2))
+                cannot_refract = etai_over_etat * sin_theta > 1.0
+                reflect_prob = schlick(cos_theta, ior)
+                will_reflect = cannot_refract | (rng.uniform(0, 1, len(g)) < reflect_prob)
+
+                refracted = refract(unit_d, n_out, etai_over_etat)
+                reflected = reflect(unit_d, n_out)
+                new_dir = np.where(will_reflect[:, None], reflected, refracted)
+                new_dir = normalize(new_dir)
+
+                offset = np.where(will_reflect[:, None], n_out, -n_out)
+                cur_o[g] = p + 1e-4 * offset
+                cur_d[g] = new_dir
+                # glass tint (near-clear)
+                throughput[g] *= np.array(mat.get("albedo", [1.0, 1.0, 1.0]))[None, :]
