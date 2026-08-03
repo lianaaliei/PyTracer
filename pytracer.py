@@ -120,3 +120,44 @@ def sky_color(dirs):
     top = np.array([0.55, 0.72, 1.0])
     bottom = np.array([1.0, 1.0, 1.0])
     return bottom[None, :] * (1 - t[:, None]) + top[None, :] * t[:, None]
+
+
+def trace(origins, dirs, spheres, max_depth=8):
+    n = origins.shape[0]
+    radiance = np.zeros((n, 3))
+    throughput = np.ones((n, 3))
+    active = np.ones(n, dtype=bool)
+
+    cur_o, cur_d = origins.copy(), dirs.copy()
+
+    for depth in range(max_depth):
+        if not active.any():
+            break
+        idxs = np.where(active)[0]
+        o, d = cur_o[idxs], cur_d[idxs]
+
+        t, hit_idx = intersect_spheres(o, d, spheres)
+        missed_local = hit_idx == -1
+
+        if missed_local.any():
+            miss_global = idxs[missed_local]
+            radiance[miss_global] += throughput[miss_global] * sky_color(d[missed_local])
+            active[miss_global] = False
+
+        hit_local_mask = ~missed_local
+        if not hit_local_mask.any():
+            continue
+        hit_global = idxs[hit_local_mask]
+        o_hit, d_hit, t_hit, sidx_hit = o[hit_local_mask], d[hit_local_mask], t[hit_local_mask], hit_idx[hit_local_mask]
+        points = o_hit + t_hit[:, None] * d_hit
+
+        for si, sph in enumerate(spheres):
+            m = sidx_hit == si
+            if not m.any():
+                continue
+            g = hit_global[m]
+            p = points[m]
+            d_in = normalize(d_hit[m])
+            normal = normalize(p - sph.center)
+            front_face = dot(d_in, normal) < 0
+            n_out = np.where(front_face[:, None], normal, -normal)
