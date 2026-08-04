@@ -204,3 +204,52 @@ def trace(origins, dirs, spheres, max_depth=8):
                 cur_d[g] = new_dir
                 # glass tint (near-clear)
                 throughput[g] *= np.array(mat.get("albedo", [1.0, 1.0, 1.0]))[None, :]
+
+    return radiance
+
+
+# ---------------------------------------------------------------------------
+# Camera
+# ---------------------------------------------------------------------------
+class Camera:
+    def __init__(self, look_from, look_at, vup, vfov, aspect, aperture, focus_dist):
+        theta = math.radians(vfov)
+        h = math.tan(theta / 2)
+        viewport_h = 2.0 * h
+        viewport_w = aspect * viewport_h
+
+        self.w = normalize((look_from - look_at)[None, :])[0]
+        self.u = normalize(np.cross(vup, self.w)[None, :])[0]
+        self.v = np.cross(self.w, self.u)
+
+        self.origin = look_from
+        self.horizontal = focus_dist * viewport_w * self.u
+        self.vertical = focus_dist * viewport_h * self.v
+        self.lower_left = (self.origin - self.horizontal / 2 - self.vertical / 2
+                            - focus_dist * self.w)
+        self.lens_radius = aperture / 2
+
+    def get_rays(self, s, t):
+        n = len(s)
+        rd = self.lens_radius * random_in_unit_disk(n)
+        offset = self.u[None, :] * rd[:, 0:1] + self.v[None, :] * rd[:, 1:2]
+        origins = self.origin[None, :] + offset
+        dirs = (self.lower_left[None, :] + s[:, None] * self.horizontal[None, :]
+                + t[:, None] * self.vertical[None, :] - origins)
+        return origins, normalize(dirs)
+
+
+# ---------------------------------------------------------------------------
+# Scene setup
+# ---------------------------------------------------------------------------
+def build_scene():
+    return [
+        Sphere([0, -1000, 0], 1000, {"type": "diffuse", "albedo": [0.5, 0.5, 0.55]}),
+        Sphere([-2.2, 1.0, 0], 1.0, {"type": "diffuse", "albedo": [0.85, 0.2, 0.3]}),
+        Sphere([0.0, 1.0, 0], 1.0, {"type": "dielectric", "ior": 1.5}),
+        Sphere([0.0, 1.0, 0], -0.92, {"type": "dielectric", "ior": 1.5}),  # hollow glass shell
+        Sphere([2.2, 1.0, 0], 1.0, {"type": "metal", "albedo": [0.9, 0.75, 0.35], "fuzz": 0.05}),
+        Sphere([-1.0, 0.4, 1.9], 0.4, {"type": "metal", "albedo": [0.8, 0.85, 0.9], "fuzz": 0.25}),
+        Sphere([1.1, 0.35, 2.1], 0.35, {"type": "diffuse", "albedo": [0.25, 0.65, 0.4]}),
+        Sphere([4.2, 2.6, -1.5], 1.1, {"type": "emissive", "emission": [4.5, 4.2, 3.6]}),
+    ]
