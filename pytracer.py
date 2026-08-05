@@ -288,3 +288,34 @@ def main():
     parser.add_argument("--animate", action="store_true")
     parser.add_argument("--frames", type=int, default=48)
     args = parser.parse_args()
+
+    spheres = build_scene()
+    aspect = args.width / args.height
+
+    if args.animate:
+        frames = []
+        radius, look_h = 7.5, 1.6
+        for f in range(args.frames):
+            angle = f / args.frames * 2 * math.pi
+            look_from = np.array([radius * math.cos(angle), look_h, radius * math.sin(angle)])
+            cam = Camera(look_from, np.array([0.0, 0.8, 0.0]), np.array([0.0, 1.0, 0.0]),
+                         28, aspect, aperture=0.08, focus_dist=7.5)
+            print(f"Frame {f + 1}/{args.frames}")
+            img = render_frame(args.width, args.height, args.samples, cam, spheres, args.depth)
+            frames.append(img)
+        gif_path = f"{args.out}.gif"
+        frames[0].save(gif_path, save_all=True, append_images=frames[1:], duration=80, loop=0)
+        print(f"Saved {gif_path}")
+    else:
+        look_from = np.array([0.0, 1.8, 8.0])
+        cam = Camera(look_from, np.array([0.0, 0.9, 0.0]), np.array([0.0, 1.0, 0.0]),
+                     30, aspect, aperture=0.06, focus_dist=8.0)
+        print(f"Rendering {args.width}x{args.height} @ {args.samples} samples, depth {args.depth}")
+        img = render_frame(args.width, args.height, args.samples, cam, spheres, args.depth)
+        png_path = f"{args.out}.png"
+        img.save(png_path)
+        print(f"Saved {png_path}")
+
+
+if __name__ == "__main__":
+    main()
