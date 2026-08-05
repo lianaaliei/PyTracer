@@ -253,3 +253,38 @@ def build_scene():
         Sphere([1.1, 0.35, 2.1], 0.35, {"type": "diffuse", "albedo": [0.25, 0.65, 0.4]}),
         Sphere([4.2, 2.6, -1.5], 1.1, {"type": "emissive", "emission": [4.5, 4.2, 3.6]}),
     ]
+
+
+def render_frame(width, height, samples, cam, spheres, max_depth=8):
+    ys, xs = np.meshgrid(np.arange(height), np.arange(width), indexing="ij")
+    xs = xs.astype(float).flatten()
+    ys = ys.astype(float).flatten()
+    n_pixels = width * height
+
+    accum = np.zeros((n_pixels, 3))
+    for s in range(samples):
+        su = (xs + rng.uniform(0, 1, n_pixels)) / (width - 1)
+        sv = 1.0 - (ys + rng.uniform(0, 1, n_pixels)) / (height - 1)
+        origins, dirs = cam.get_rays(su, sv)
+        col = trace(origins, dirs, spheres, max_depth=max_depth)
+        accum += col
+        print(f"    sample {s + 1}/{samples}", end="\r")
+    print()
+
+    color = accum / samples
+    color = np.clip(color, 0, 1)
+    color = np.sqrt(color)  # gamma 2.0
+    img = (color * 255).astype(np.uint8).reshape(height, width, 3)
+    return Image.fromarray(img)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="PyTracer — a from-scratch Monte Carlo path tracer")
+    parser.add_argument("--width", type=int, default=480)
+    parser.add_argument("--height", type=int, default=320)
+    parser.add_argument("--samples", type=int, default=64)
+    parser.add_argument("--depth", type=int, default=8)
+    parser.add_argument("--out", default="render")
+    parser.add_argument("--animate", action="store_true")
+    parser.add_argument("--frames", type=int, default=48)
+    args = parser.parse_args()
