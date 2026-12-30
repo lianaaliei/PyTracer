@@ -279,7 +279,7 @@ def render_frame(width, height, samples, cam, spheres, max_depth=8):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="PyTracer — a from-scratch Monte Carlo path tracer")
+    parser = argparse.ArgumentParser(description="PyTracer · a from-scratch Monte Carlo path tracer")
     parser.add_argument("--width", type=int, default=480)
     parser.add_argument("--height", type=int, default=320)
     parser.add_argument("--samples", type=int, default=64)
